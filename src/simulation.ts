@@ -3,11 +3,11 @@ export class prisoner
     private myPreviousData!:String;
     private enemyPreviousData!:String;
     public points!:number;
-    private lastResponse:boolean;
+    public lastResponse:boolean;
     private myTotalCoops!:number;
     private enemyTotalCoops!:number;
     public algorithm! : () => boolean;
-    constructor(defaultValue : number, instructions : Instruction[]){
+    constructor(defaultValue : number, instructions : Instruction[], public name : String){
         this.reset();
         this.lastResponse = false;
         this.parseInstructions(defaultValue, instructions);
@@ -182,6 +182,8 @@ export class Instruction
 
 export function simulate(prisoner1 : prisoner, prisoner2: prisoner, iterations : number, noise : number, resetPoints : boolean, printLine : boolean)
 {
+    let misInterpret1 = false;
+    let misInterpret2 = false;
     if (resetPoints){
         prisoner1.reset();
         prisoner2.reset();
@@ -193,32 +195,44 @@ export function simulate(prisoner1 : prisoner, prisoner2: prisoner, iterations :
     iterations --;
     let prisoner1Move = prisoner1.firstMove();
     let prisoner2Move = prisoner2.firstMove();
-    if (noise > Math.random())
+    misInterpret1 = noise > Math.random();
+    misInterpret2 = noise > Math.random();
+    if (misInterpret1){
         prisoner1Move = !prisoner1Move;
-    if (noise > Math.random())
+        prisoner1.lastResponse = prisoner1Move;
+    }
+    if (misInterpret2){
         prisoner2Move = !prisoner2Move;
+        prisoner2.lastResponse = prisoner2Move;
+    }
     prisoner1.updatePoints(prisoner2Move);
     prisoner2.updatePoints(prisoner1Move);
     if (printLine)
     {
-        console.log(`On turn 1, Prisoner 1 ${prisoner1Move?"cooperated":"defected"}, while Prisoner 2 ${prisoner2Move?"cooperated":"defected"}.
-Prisoner 1 is now at ${prisoner1.points} points, while Prisoner 2 is at ${prisoner2.points}.
+        console.log(`On turn 1, ${prisoner1.name} ${prisoner1Move&&!misInterpret1?"cooperated":"defected"}${misInterpret1?(`, but their message was misinterpreted as ${prisoner1Move?"cooperation":"defection"}`):""}, while ${prisoner2.name} ${prisoner2Move&&!misInterpret2?"cooperated":"defected"}${misInterpret2?(`, but their message was misinterpreted as ${prisoner2Move?"cooperation":"defection"}`):""}.
+${prisoner1.name} is now at ${prisoner1.points} points, while ${prisoner2.name} is at ${prisoner2.points}.
 `);
     }
     for (let i = 0; i < iterations; i ++)
     {
         prisoner1Move = prisoner1.algorithm();
         prisoner2Move = prisoner2.algorithm();
-        if (noise > Math.random())
+        misInterpret1 = noise > Math.random();
+        misInterpret2 = noise > Math.random();
+        if (misInterpret1){
             prisoner1Move = !prisoner1Move;
-        if (noise > Math.random())
+            prisoner1.lastResponse = prisoner1Move;
+        }
+        if (misInterpret2){
             prisoner2Move = !prisoner2Move;
+            prisoner2.lastResponse = prisoner2Move;
+        }
         prisoner1.updatePoints(prisoner2Move);
         prisoner2.updatePoints(prisoner1Move);
         if (printLine)
         {
-            console.log(`On turn ${i + 2}, Prisoner 1 ${prisoner1Move?"cooperated":"defected"}, while Prisoner 2 ${prisoner2Move?"cooperated":"defected"}.
-Prisoner 1 is now at ${prisoner1.points} points, while Prisoner 2 is at ${prisoner2.points}.
+            console.log(`On turn ${i + 2}, ${prisoner1.name} ${prisoner1Move&&!misInterpret1?"cooperated":"defected"}${misInterpret1?(`, but their message was misinterpreted as ${prisoner1Move?"cooperation":"defection"}`):""}, while ${prisoner2.name} ${prisoner2Move&&!misInterpret2?"cooperated":"defected"}${misInterpret2?(`, but their message was misinterpreted as ${prisoner2Move?"cooperation":"defection"}`):""}.
+${prisoner1.name} is now at ${prisoner1.points} points, while ${prisoner2.name} is at ${prisoner2.points}.
 `);
         }
     }

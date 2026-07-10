@@ -1,0 +1,12 @@
+[
+    {
+        "defaultValue" : "1", 
+        "instructions" : [{"condition":"EL1==0","response":"0"}], 
+        "name" : "titForTat"
+    },
+    {
+        "defaultValue" : "0", 
+        "instructions" : [], 
+        "name" : "alwaysDefect"
+    }
+]
