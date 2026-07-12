@@ -8,5 +8,20 @@
         "defaultValue" : "0", 
         "instructions" : [], 
         "name" : "alwaysDefect"
+    },
+    {
+        "defaultValue" : "1",
+        "instructions" : [{"condition":"ML1==0", "response":"0"},{"condition":"EL1==0", "response":"0"}], 
+        "name" : "punisher"
+    },
+    {
+        "defaultValue" : "1",
+        "instructions" : [{"condition":"MD0>=ED0","response":"1"},{"condition":"MD0+3<=ED0", "response":"0"},{"condition":"ML1==0", "response":"0"}], 
+        "name" : "momAlg"
+    },
+    {
+        "defaultValue" : "0.7",
+        "instructions" : [], 
+        "name" : "RNJesus"
     }
 ]

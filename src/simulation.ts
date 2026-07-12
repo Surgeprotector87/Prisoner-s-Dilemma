@@ -4,8 +4,6 @@ export class prisoner
     private enemyPreviousData!:String;
     public points!:number;
     public lastResponse:boolean;
-    private myTotalCoops!:number;
-    private enemyTotalCoops!:number;
     public algorithm! : () => boolean;
     constructor(defaultValue : number, instructions : Instruction[], public name : String){
         this.reset();
@@ -14,24 +12,19 @@ export class prisoner
     }
     firstMove(){
         let response = this.algorithm();
-        this.lastResponse = response;
         return response;
     }
     updatePoints(oppositeResponse: boolean){
         let myResponse = this.lastResponse;
         if (myResponse && oppositeResponse){
-            this.myTotalCoops ++;
-            this.enemyTotalCoops ++;
             this.points += 3;
         }
         else if (!myResponse && !oppositeResponse){
             this.points += 1;
         }
         else if (!myResponse && oppositeResponse){
-            this.enemyTotalCoops ++;
             this.points += 5;
         }
-        else this.myTotalCoops ++;
         this.myPreviousData += myResponse?"1":"0"
         this.enemyPreviousData += oppositeResponse?"1":"0";
         return myResponse;
@@ -42,8 +35,6 @@ export class prisoner
     resetGame(){
         this.myPreviousData = "";
         this.enemyPreviousData = "";
-        this.myTotalCoops = 0;
-        this.enemyTotalCoops = 0;
     }
     reset(){
         this.resetPoints();
@@ -51,127 +42,272 @@ export class prisoner
     }
     parseInstructions(defaultValue : number, instructionSet:Instruction[]){
         this.algorithm = ()=>{
-            for (let instruction of instructionSet){
-            let c = 0;
-            let word = instruction.condition;
-            let conditionFulfilled = false;
-                while (c < instruction.condition.length){
-                    let letter = word[c];
-                    let value;
-                    let operation;
-                    switch (letter)
-                    {
-                        case '|':
-                            if (!conditionFulfilled)
-                                continue;
-                            else{
-                                while (c < word.length && word[c]!='|' && word[c]!='&'){
-                                    c++;
-                                }
-                                continue;
-                            }
-                        case '&':
-                            if (conditionFulfilled)
-                                continue;
-                            else {
-                                while (c < word.length && word[c]!='|' && word[c]!='&'){
-                                    c++;
-                                }
-                                continue;
-                            }
-                        case 'T':
-                            value = this.myPreviousData.length;
-                            break;
-                        case 'M':
-                            c++;
-                            switch (word[c]){
-                                case 'F':
-                                    c++;
-                                    value = Number.parseInt(this.myPreviousData[Number.parseInt(word[c]!) - 1]!);
-                                    break;
-                                case 'L':
-                                    c++;
-                                    value = Number.parseInt(this.myPreviousData[this.myPreviousData.length - Number.parseInt(word[c]!)]!);
-                                    break;
-                                case 'C':
-                                    value = this.myTotalCoops;
-                                    break;
-                                case 'D':
-                                    value = this.myPreviousData.length - this.myTotalCoops;
-                                    break;
-                                default:
-                                    value = 0;
-                                    break;
-                            }
-                            break;
-                        case 'E':
-                            c++;
-                            switch (word[c]){
-                                case 'F':
-                                    c++;
-                                    value = Number.parseInt(this.enemyPreviousData[Number.parseInt(word[c]!) - 1]!);
-                                    break;
-                                case 'L':
-                                    c++;
-                                    value = Number.parseInt(this.enemyPreviousData[this.enemyPreviousData.length - Number.parseInt(word[c]!)]!);
-                                    break;
-                                case 'C':
-                                    value = this.enemyTotalCoops;
-                                    break;
-                                case 'D':
-                                    value = this.enemyPreviousData.length - this.enemyTotalCoops;
-                                    break;
-                                default:
-                                    value = 0;
-                                    break;
-                            }
-                            break;
-                        default: 
-                            return defaultValue > Math.random();
-                        
+            instructionLoop:for(let instruction of instructionSet) {
+                let word = instruction.condition;
+                let conditions : String[] = [];
+                let logicOperators : String[] = [];
+                let index = 0;
+                let condition = "";
+                while (index < word.length){
+                    if (word[index] != "|" && word[index] != "&"){
+                        condition += word[index];
+                        index ++;
+                        continue;
                     }
-                    c++;
-                    operation = word[c]! + word[c+1];
-                    c++;
-                    let num = 0;
-                    while (c < word.length && "1234567890".indexOf(word[c]!) != -1)
-                    {
-                        num *= 10;
-                        num += Number.parseInt(word[c]!);
-                        c++;
-                    }
-                    switch (operation){
-                        case '>>':
-                            conditionFulfilled = value > num;
-                            break;
-                        case '=>':
-                        case '>=':
-                            conditionFulfilled = value >= num;
-                            break;
-                        case '==':
-                            conditionFulfilled = value == num;
-                            break;
-                        case '<<':
-                            conditionFulfilled = value < num;
-                            break;
-                        case '=<':
-                        case '<=':
-                            conditionFulfilled = value <= num;
-                            break;
-                        
-                    }
-                    c++;
-                    if (conditionFulfilled){
-                        let myResponse =  instruction.response > Math.random();
-                        this.lastResponse = myResponse;
-                        return myResponse
+                    else{
+                        conditions.push(condition);
+                        condition = "";
+                        let operator = word[index]! + word[index + 1]!;
+                        logicOperators.push(operator);
+                        index += 2;
                     }
                 }
+                conditions.push(condition);
+                let conditionMet = false;
+                for (let i = 0; i < conditions.length; i ++){
+                    let condition = conditions[i];
+                    if (i == 0)
+                        conditionMet = this.parseCondition(condition!);
+                    else{
+                        if (logicOperators[i-1] == '|')
+                            conditionMet = conditionMet || this.parseCondition(condition!);
+                        else conditionMet = conditionMet && this.parseCondition(condition!);
+                    }
+                }
+                if (conditionMet){
+                    this.lastResponse = instruction.response > Math.random();
+                    return this.lastResponse;
+                }
             }
-        let myResponse = defaultValue > Math.random();
-        this.lastResponse = myResponse;
-        return myResponse;
+            this.lastResponse = defaultValue > Math.random();
+            return this.lastResponse;
         }
+    }
+    parseCondition(condition : String){
+        let i = 0;
+        let value1List : String[] = [];
+        let value2List : String[] = [];
+        let tempVal;
+        let operation = "";
+        while (i < condition.length){
+            let letter = condition[i];
+            if ('1234567890'.indexOf(letter!) != -1){
+                tempVal = "";
+                while (i < condition.length && '1234567890'.indexOf(condition[i]!) != -1){
+                    tempVal += condition[i];
+                    i ++;
+                }
+            }
+            else if ('+-/*%^'.indexOf(letter!) != -1){
+                tempVal = letter;
+                i++;
+            }
+            else if ('<>=!'.indexOf(letter!) != -1){
+                operation += letter!;
+                i++;
+                continue;
+            }
+            else {
+                let threshold = "";
+                switch (letter)
+                {
+                    case 'E':
+                        i ++;
+                        letter = condition[i];
+                        if (i < condition.length){
+                            i ++;
+                            if (i < condition.length && '1234567890'.indexOf(condition[i]!) != -1){
+                                threshold += condition[i]!;
+                                i++;
+                            }
+                            else return false;
+                            while (i < condition.length && '1234567890'.indexOf(condition[i]!) != -1){
+                                threshold += condition[i]!;
+                                i++;
+                            }
+                            switch(letter) {
+                                case 'L':
+                                    if (Number.parseInt(threshold)-1 < this.enemyPreviousData.length)
+                                        tempVal = this.enemyPreviousData[this.enemyPreviousData.length - Number.parseInt(threshold)];
+                                    else return false;
+                                    break;
+                                case 'F':
+                                    if (Number.parseInt(threshold)-1 < this.enemyPreviousData.length)
+                                        tempVal = this.enemyPreviousData[Number.parseInt(threshold) - 1];
+                                    else return false;
+                                    break;
+                                case 'C':
+                                    if (i < condition.length){
+                                        tempVal = this.findTotal(false, Number.parseInt(threshold), false, true);
+                                    }
+                                    else return false;
+                                    break;
+                                case 'D':
+                                    if (i < condition.length){
+                                        tempVal = this.findTotal(false, Number.parseInt(threshold), false, false);
+                                    }
+                                    else return false;
+                                    break;
+                                default:
+                                    return false;
+                            }
+                        }
+                        else return false;
+                        break;
+                    case 'M':
+                        i ++;
+                        letter = condition[i];
+                        if (i < condition.length){
+                            i ++;
+                            if (i < condition.length && '1234567890'.indexOf(condition[i]!) != -1){
+                                threshold += condition[i]!;
+                                i++;
+                            }
+                            else return false;
+                            while (i < condition.length && '1234567890'.indexOf(condition[i]!) != -1){
+                                threshold += condition[i]!;
+                                i++;
+                            }
+                            switch(letter) {
+                                case 'L':
+                                    if (Number.parseInt(threshold)-1 < this.myPreviousData.length)
+                                        tempVal = this.enemyPreviousData[this.myPreviousData.length - Number.parseInt(threshold)];
+                                    else return false;
+                                    break;
+                                case 'F':
+                                    if (Number.parseInt(threshold)-1 < this.myPreviousData.length)
+                                        tempVal = this.myPreviousData[Number.parseInt(threshold) - 1];
+                                    else return false;
+                                    break;
+                                case 'C':
+                                    if (i < condition.length){
+                                        tempVal = this.findTotal(false, Number.parseInt(threshold), true, true);
+                                    }
+                                    else return false;
+                                    break;
+                                case 'D':
+                                    if (i < condition.length){
+                                        tempVal = this.findTotal(false, Number.parseInt(threshold), true, false);
+                                    }
+                                    else return false;
+                                    break;
+                                default:
+                                    return false;
+                            }
+                        }
+                        else return false;
+                        break;
+                    case 'T':
+                        tempVal = "";
+                        break;
+                    default:
+                        return false;
+                }
+            } 
+            (operation==''?value1List:value2List).push(tempVal!);
+        }
+        let val1;
+        let val2;
+        let j = 0;
+        while ((j < value1List.length || j < value2List.length) && value1List.length > 0 && value2List.length > 0){
+            if (j == 0){
+                val1 = Number.parseInt(value1List[0]?.valueOf()!);
+                val2 = Number.parseInt(value2List[0]?.valueOf()!);
+            }
+            else 
+            {
+                if (j < value1List.length){
+                    switch(value1List[i]){
+                        case '+':
+                            val1! += Number.parseInt(value1List[i+1]?.valueOf()!);
+                            break;
+                        case '-':
+                            val1! -= Number.parseInt(value1List[i+1]?.valueOf()!);
+                            break;
+                        case '*':
+                            val1! *= Number.parseInt(value1List[i+1]?.valueOf()!);
+                            break;
+                        case '/':
+                            val1! /= Number.parseInt(value1List[i+1]?.valueOf()!);
+                            break;
+                        case '%':
+                            val1! %= Number.parseInt(value1List[i+1]?.valueOf()!);
+                            break;
+                        case '^':
+                            val1! **= Number.parseInt(value1List[i+1]?.valueOf()!);
+                            break;
+                        default:
+                            return false;
+                    }
+                }
+                if (j < value2List.length){
+                    switch(value2List[i]){
+                        case '+':
+                            val2! += Number.parseInt(value2List[i+1]?.valueOf()!);
+                            break;
+                        case '-':
+                            val2! -= Number.parseInt(value2List[i+1]?.valueOf()!);
+                            break;
+                        case '*':
+                            val2! *= Number.parseInt(value2List[i+1]?.valueOf()!);
+                            break;
+                        case '/':
+                            val2! /= Number.parseInt(value2List[i+1]?.valueOf()!);
+                            break;
+                        case '%':
+                            val2! %= Number.parseInt(value2List[i+1]?.valueOf()!);
+                            break;
+                        case '^':
+                            val2! **= Number.parseInt(value2List[i+1]?.valueOf()!);
+                            break;
+                        default:
+                            return false;
+                    }
+                }
+                j++;
+            }
+            j++;
+        }
+        if (j == 0) return false;
+        switch(operation){
+            case '<=':
+            case '=<':
+                return val1! <= val2!;
+            case '>=':
+            case '=>':
+                return val1! >= val2!;
+            case '==':
+                return val1! == val2!;
+            case '!=':
+            case '=!':
+                return val1! != val2!;
+            default:
+                return false;
+        }
+    }
+    findTotal(goFromStart : Boolean, index : number, Mine : Boolean, Cooperation : Boolean)
+    {
+        let dataString = Mine?this.myPreviousData:this.enemyPreviousData;
+        let count = 0;
+        if (goFromStart){
+            for (let i = 0; i < index; i ++)
+            {
+                let val = dataString[i];
+                if (val == (Cooperation?"1":"0")){
+                    count ++;
+                }
+            }
+        }
+        else{
+            for (let i = index; i < dataString.length; i ++)
+            {
+                let val = dataString[i];
+                if (val == (Cooperation?"1":"0")){
+                    count ++;
+                }
+            }
+        }
+        return count+"";
     }
 }
 
